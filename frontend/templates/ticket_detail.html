@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Signal Desk — #{{ ticket.id }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <div class="brand-name">SIGNAL DESK</div>
+    </div>
+    <div class="who">
+      <span>Signed in as <b>{{ user.display_name }}</b></span>
+      <a class="logout" href="{{ url_for('logout') }}">Log out</a>
+    </div>
+  </div>
+
+  <div class="shell">
+    <div class="page-head">
+      <div class="page-title">#{{ ticket.id }} — {{ ticket.title }}</div>
+      <a class="btn btn-muted" href="{{ url_for('dashboard') }}">&larr; Back</a>
+    </div>
+
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}<div class="flash">{{ messages[0] }}</div>{% endif %}
+    {% endwith %}
+
+    <div class="card" style="margin-bottom:20px;">
+      <div class="ticket-meta">
+        <span class="sev sev-{{ ticket.priority }}">{{ ticket.priority }}</span>
+        <span class="status-badge status-{{ ticket.status }}">{{ ticket.status }}</span>
+        <span class="mono" style="color:var(--muted); font-size:12px;">team: {{ ticket.team }}</span>
+        <span class="mono {% if ticket.is_breached %}breach{% endif %}" style="font-size:12px;">
+          SLA due {{ ticket.sla_due_at.split('T')[0] }} {{ ticket.sla_due_at.split('T')[1][:5] }}
+          {% if ticket.is_breached %} · breached{% endif %}
+        </span>
+      </div>
+      <div class="ticket-meta" style="font-size:12.5px; color:var(--muted);">
+        raised by {{ ticket.requester.display_name }} ·
+        assigned to {{ ticket.assigned_to.display_name if ticket.assigned_to else 'unassigned' }}
+      </div>
+      <div class="ticket-desc">{{ ticket.description }}</div>
+
+      {% if user.role == 'agent' %}
+        <div style="display:flex; gap:24px; flex-wrap:wrap; margin-top:10px;">
+          <form class="inline-form" method="POST" action="{{ url_for('assign', ticket_id=ticket.id) }}">
+            <select name="agent_id">
+              {% for a in agents %}
+                <option value="{{ a.id }}" {% if ticket.assigned_to and ticket.assigned_to.id == a.id %}selected{% endif %}>{{ a.display_name }}</option>
+              {% endfor %}
+            </select>
+            <button class="btn btn-muted" type="submit">Assign</button>
+          </form>
+
+          <form class="inline-form" method="POST" action="{{ url_for('change_status', ticket_id=ticket.id) }}" style="flex:1; min-width:320px;">
+            <select name="status">
+              {% for s in statuses %}
+                <option value="{{ s }}" {% if ticket.status == s %}selected{% endif %}>{{ s }}</option>
+              {% endfor %}
+            </select>
+            <input type="text" name="note" placeholder="Required note — visible to the requester" required style="flex:1; background:var(--panel-2); border:1px solid var(--border); color:var(--text); border-radius:7px; padding:8px 10px; font-size:13px;">
+            <button class="btn" type="submit">Update status</button>
+          </form>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="page-title" style="font-size:15px; margin-bottom:4px;">Activity</div>
+      <div class="timeline">
+        {% for u in ticket.updates %}
+          <div class="tl-item">
+            <div class="tl-head">
+              <b>{{ u.author.display_name }}</b>
+              {% if u.kind == 'status_change' %}
+                changed status {% if u.old_status %}from <b>{{ u.old_status }}</b> {% endif %}to <b>{{ u.new_status }}</b>
+              {% elif u.kind == 'assignment' %}
+                updated assignment
+              {% else %}
+                commented
+              {% endif %}
+              · {{ u.created_at.split('T')[0] }} {{ u.created_at.split('T')[1][:5] }}
+            </div>
+            {% if u.note %}<div class="tl-note">{{ u.note }}</div>{% endif %}
+          </div>
+        {% endfor %}
+      </div>
+
+      <form method="POST" action="{{ url_for('comment', ticket_id=ticket.id) }}" style="margin-top:16px;">
+        <div class="form-row">
+          <label>Add a comment</label>
+          <textarea name="note" required placeholder="Add context or ask a question"></textarea>
+        </div>
+        <button class="btn" type="submit">Post comment</button>
+      </form>
+    </div>
+  </div>
+</body>
+</html>
