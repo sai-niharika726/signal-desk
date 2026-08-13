@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Signal Desk — Queue</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <div class="brand-name">SIGNAL DESK</div>
+      <div class="brand-sub mono">{{ user.team }} queue</div>
+    </div>
+    <div class="who">
+      <span>Signed in as <b>{{ user.display_name }}</b></span>
+      <a class="logout" href="{{ url_for('logout') }}">Log out</a>
+    </div>
+  </div>
+
+  <div class="shell">
+    <div class="page-head">
+      <div class="page-title">Ticket Queue <span>{{ tickets|length }} matching</span></div>
+      <div style="display:flex; gap:6px;">
+        <a class="btn {% if not status_filter %}{% else %}btn-muted{% endif %}" href="{{ url_for('dashboard') }}">All</a>
+        {% for s in statuses %}
+          <a class="btn {% if status_filter == s %}{% else %}btn-muted{% endif %}" href="{{ url_for('dashboard', status=s) }}">{{ s }}</a>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card" style="padding:0;">
+      {% if tickets %}
+      <table>
+        <tr>
+          <th>Ticket</th>
+          <th>Priority</th>
+          <th>Requester</th>
+          <th>Status</th>
+          <th>Assigned</th>
+          <th>SLA</th>
+        </tr>
+        {% for t in tickets %}
+        <tr onclick="window.location='{{ url_for('ticket_detail', ticket_id=t.id) }}'" style="cursor:pointer;">
+          <td>#{{ t.id }} — {{ t.title }}</td>
+          <td><span class="sev sev-{{ t.priority }}">{{ t.priority }}</span></td>
+          <td class="mono">{{ t.requester.display_name }}</td>
+          <td><span class="status-badge status-{{ t.status }}">{{ t.status }}</span></td>
+          <td class="mono">{{ t.assigned_to.display_name if t.assigned_to else '—' }}</td>
+          <td class="mono {% if t.is_breached %}breach{% endif %}">
+            {{ t.sla_due_at.split('T')[0] }} {{ t.sla_due_at.split('T')[1][:5] }}
+            {% if t.is_breached %} · breached{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </table>
+      {% else %}
+        <div class="empty">Queue is clear.</div>
+      {% endif %}
+    </div>
+  </div>
+</body>
+</html>
