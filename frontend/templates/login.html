@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Signal Desk — Login</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="login-wrap">
+    <div class="login-card">
+      <div class="brand">
+        <div class="brand-mark"></div>
+        <div class="brand-name">SIGNAL DESK</div>
+      </div>
+
+      {% with messages = get_flashed_messages() %}
+        {% if messages %}
+          <div class="flash">{{ messages[0] }}</div>
+        {% endif %}
+      {% endwith %}
+
+      <form method="POST">
+        <div class="form-row">
+          <label>Username</label>
+          <input type="text" name="username" required autofocus>
+        </div>
+        <div class="form-row">
+          <label>Password</label>
+          <input type="password" name="password" required>
+        </div>
+        <button class="btn" style="width:100%; padding:10px;" type="submit">Sign in</button>
+      </form>
+
+      <p class="mono" style="font-size:11px; color:var(--muted); margin-top:18px; line-height:1.7;">
+        demo requesters: priya / arjun (pw: &lt;name&gt;123)<br>
+        demo agents: rakesh (Platform) / sneha (Network)
+      </p>
+    </div>
+  </div>
+</body>
+</html>
