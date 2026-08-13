@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Signal Desk — Raise a Ticket</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <div class="brand-name">SIGNAL DESK</div>
+    </div>
+    <div class="who">
+      <span>Signed in as <b>{{ user.display_name }}</b></span>
+      <a class="logout" href="{{ url_for('logout') }}">Log out</a>
+    </div>
+  </div>
+
+  <div class="shell" style="max-width:640px;">
+    <div class="page-head">
+      <div class="page-title">Raise a ticket</div>
+      <a class="btn btn-muted" href="{{ url_for('dashboard') }}">Cancel</a>
+    </div>
+
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}<div class="flash">{{ messages[0] }}</div>{% endif %}
+    {% endwith %}
+
+    <div class="card">
+      <form method="POST">
+        <div class="form-row">
+          <label>Title</label>
+          <input type="text" name="title" required placeholder="Short summary of the issue">
+        </div>
+        <div class="form-row">
+          <label>Description</label>
+          <textarea name="description" required placeholder="What's happening, what you expected, impact"></textarea>
+        </div>
+        <div class="form-row">
+          <label>Team</label>
+          <select name="team" required>
+            {% for t in teams %}
+              <option value="{{ t }}">{{ t }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-row">
+          <label>Priority</label>
+          <select name="priority" required>
+            {% for p in priorities %}
+              <option value="{{ p }}">{{ p }} {% if p == 'P1' %}(4h SLA){% elif p == 'P2' %}(8h SLA){% elif p == 'P3' %}(24h SLA){% else %}(72h SLA){% endif %}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button class="btn" type="submit">Submit ticket</button>
+      </form>
+    </div>
+  </div>
+</body>
+</html>
