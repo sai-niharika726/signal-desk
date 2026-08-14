@@ -1,9 +1,10 @@
 import os
 from datetime import datetime
-from flask import Flask, request, jsonify
-from models import db, User, Ticket, TicketUpdate, STATUSES, SLA_HOURS
+from flask import Flask, request, jsonify, Response
+from models import db, User, Ticket, TicketUpdate, Attachment, STATUSES, SLA_HOURS
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024  # 8MB upload cap
 
 DB_USER = os.environ.get("POSTGRES_USER", "signal")
 DB_PASS = os.environ.get("POSTGRES_PASSWORD", "signal")
@@ -120,6 +121,7 @@ def get_ticket(ticket_id):
     ticket = Ticket.query.get_or_404(ticket_id)
     payload = ticket.to_dict()
     payload["updates"] = [u.to_dict() for u in ticket.updates]
+    payload["attachments"] = [a.to_dict() for a in ticket.attachments]
     return jsonify({"ticket": payload})
 
 
@@ -209,6 +211,72 @@ def mark_seen(ticket_id):
     ticket.requester_last_seen = datetime.utcnow()
     db.session.commit()
     return jsonify({"ticket": ticket.to_dict()})
+
+
+@app.route("/api/tickets/<int:ticket_id>/attachments/image", methods=["POST"])
+def upload_image(ticket_id):
+    ticket = Ticket.query.get_or_404(ticket_id)
+
+    if "file" not in request.files:
+        return jsonify({"error": "no file provided"}), 400
+    file = request.files["file"]
+    if file.filename == "":
+        return jsonify({"error": "empty filename"}), 400
+
+    allowed = {"image/png", "image/jpeg", "image/gif", "image/webp"}
+    if file.content_type not in allowed:
+        return jsonify({"error": f"unsupported content type: {file.content_type}"}), 400
+
+    author_id = request.form.get("author_id")
+    if not author_id:
+        return jsonify({"error": "author_id required"}), 400
+
+    attachment = Attachment(
+        ticket_id=ticket.id,
+        author_id=int(author_id),
+        kind="image",
+        filename=file.filename,
+        content_type=file.content_type,
+        data=file.read(),
+    )
+    db.session.add(attachment)
+    ticket.updated_at = datetime.utcnow()
+    db.session.commit()
+    return jsonify({"attachment": attachment.to_dict()}), 201
+
+
+@app.route("/api/tickets/<int:ticket_id>/attachments/link", methods=["POST"])
+def add_link(ticket_id):
+    ticket = Ticket.query.get_or_404(ticket_id)
+    data = request.get_json(force=True)
+    url = data.get("url", "").strip()
+    author_id = data.get("author_id")
+
+    if not url:
+        return jsonify({"error": "url is required"}), 400
+    if not (url.startswith("http://") or url.startswith("https://")):
+        return jsonify({"error": "url must start with http:// or https://"}), 400
+    if not author_id:
+        return jsonify({"error": "author_id required"}), 400
+
+    attachment = Attachment(
+        ticket_id=ticket.id,
+        author_id=int(author_id),
+        kind="link",
+        url=url,
+    )
+    db.session.add(attachment)
+    ticket.updated_at = datetime.utcnow()
+    db.session.commit()
+    return jsonify({"attachment": attachment.to_dict()}), 201
+
+
+@app.route("/api/attachments/<int:attachment_id>/raw", methods=["GET"])
+def raw_attachment(attachment_id):
+    attachment = Attachment.query.get_or_404(attachment_id)
+    if attachment.kind != "image" or not attachment.data:
+        return jsonify({"error": "not an image attachment"}), 404
+    return Response(attachment.data, mimetype=attachment.content_type)
 
 
 @app.route("/api/agents", methods=["GET"])

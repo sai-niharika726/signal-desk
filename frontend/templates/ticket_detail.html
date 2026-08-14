@@ -67,6 +67,41 @@
       {% endif %}
     </div>
 
+    <div class="card" style="margin-bottom:20px;">
+      <div class="page-title" style="font-size:15px; margin-bottom:10px;">Attachments</div>
+
+      {% if ticket.attachments %}
+      <div class="attachments-grid">
+        {% for a in ticket.attachments %}
+          {% if a.kind == 'image' %}
+            <a href="{{ url_for('raw_attachment', attachment_id=a.id) }}" target="_blank" class="attachment-thumb">
+              <img src="{{ url_for('raw_attachment', attachment_id=a.id) }}" alt="{{ a.filename }}">
+              <span class="attachment-caption mono">{{ a.filename }}</span>
+            </a>
+          {% else %}
+            <a href="{{ a.url }}" target="_blank" class="attachment-link">
+              <span class="mono">&#128279;</span> {{ a.url }}
+            </a>
+          {% endif %}
+        {% endfor %}
+      </div>
+      {% else %}
+        <div class="empty" style="padding:14px 0;">No attachments yet.</div>
+      {% endif %}
+
+      <div style="display:flex; gap:24px; flex-wrap:wrap; margin-top:14px;">
+        <form method="POST" action="{{ url_for('upload_image', ticket_id=ticket.id) }}" enctype="multipart/form-data" class="inline-form">
+          <input type="file" name="file" accept="image/png,image/jpeg,image/gif,image/webp" required>
+          <button class="btn btn-muted" type="submit">Upload screenshot</button>
+        </form>
+
+        <form method="POST" action="{{ url_for('add_link', ticket_id=ticket.id) }}" class="inline-form" style="flex:1; min-width:280px;">
+          <input type="url" name="url" placeholder="https://..." required style="flex:1; background:var(--panel-2); border:1px solid var(--border); color:var(--text); border-radius:7px; padding:8px 10px; font-size:13px;">
+          <button class="btn btn-muted" type="submit">Add link</button>
+        </form>
+      </div>
+    </div>
+
     <div class="card">
       <div class="page-title" style="font-size:15px; margin-bottom:4px;">Activity</div>
       <div class="timeline">

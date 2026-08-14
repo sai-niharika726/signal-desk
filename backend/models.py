@@ -95,6 +95,40 @@ class Ticket(db.Model):
         }
 
 
+class Attachment(db.Model):
+    __tablename__ = "attachments"
+
+    id = db.Column(db.Integer, primary_key=True)
+    ticket_id = db.Column(db.Integer, db.ForeignKey("tickets.id"), nullable=False)
+    author_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+
+    kind = db.Column(db.String(10), nullable=False)  # image | link
+
+    # image fields
+    filename = db.Column(db.String(255), nullable=True)
+    content_type = db.Column(db.String(100), nullable=True)
+    data = db.Column(db.LargeBinary, nullable=True)
+
+    # link field
+    url = db.Column(db.String(2048), nullable=True)
+
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    author = db.relationship("User")
+    ticket = db.relationship("Ticket", backref=db.backref("attachments", order_by="Attachment.created_at", cascade="all, delete-orphan"))
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "kind": self.kind,
+            "filename": self.filename,
+            "content_type": self.content_type,
+            "url": self.url,
+            "author": self.author.to_dict() if self.author else None,
+            "created_at": self.created_at.isoformat(),
+        }
+
+
 class TicketUpdate(db.Model):
     __tablename__ = "ticket_updates"
 

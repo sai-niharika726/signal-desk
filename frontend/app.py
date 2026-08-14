@@ -1,6 +1,6 @@
 import os
 import requests
-from flask import Flask, render_template, request, redirect, url_for, session, flash
+from flask import Flask, render_template, request, redirect, url_for, session, flash, Response
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FRONTEND_SECRET_KEY", "dev-secret-change-me")
@@ -18,6 +18,11 @@ def api(method, path, **kwargs):
 
 def current_user():
     return session.get("user")
+
+
+@app.route("/healthz")
+def healthz():
+    return {"status": "ok"}
 
 
 @app.route("/", methods=["GET"])
@@ -145,6 +150,53 @@ def assign(ticket_id):
     payload = {"agent_id": request.form.get("agent_id"), "author_id": user["id"]}
     api("PATCH", f"/api/tickets/{ticket_id}/assign", json=payload)
     return redirect(url_for("ticket_detail", ticket_id=ticket_id))
+
+
+@app.route("/tickets/<int:ticket_id>/attachments/image", methods=["POST"])
+def upload_image(ticket_id):
+    user = current_user()
+    if not user:
+        return redirect(url_for("login"))
+
+    file = request.files.get("file")
+    if not file or file.filename == "":
+        flash("Choose a file first.")
+        return redirect(url_for("ticket_detail", ticket_id=ticket_id))
+
+    resp = api(
+        "POST", f"/api/tickets/{ticket_id}/attachments/image",
+        files={"file": (file.filename, file.stream, file.content_type)},
+        data={"author_id": user["id"]},
+    )
+    if resp.status_code != 201:
+        flash(resp.json().get("error", "Could not upload file."))
+    return redirect(url_for("ticket_detail", ticket_id=ticket_id))
+
+
+@app.route("/tickets/<int:ticket_id>/attachments/link", methods=["POST"])
+def add_link(ticket_id):
+    user = current_user()
+    if not user:
+        return redirect(url_for("login"))
+
+    url_value = request.form.get("url", "").strip()
+    payload = {"url": url_value, "author_id": user["id"]}
+    resp = api("POST", f"/api/tickets/{ticket_id}/attachments/link", json=payload)
+    if resp.status_code != 201:
+        flash(resp.json().get("error", "Could not add link."))
+    return redirect(url_for("ticket_detail", ticket_id=ticket_id))
+
+
+@app.route("/attachments/<int:attachment_id>/raw")
+def raw_attachment(attachment_id):
+    user = current_user()
+    if not user:
+        return redirect(url_for("login"))
+
+    resp = api("GET", f"/api/attachments/{attachment_id}/raw")
+    if resp.status_code != 200:
+        return "Not found", 404
+    return Response(resp.content, mimetype=resp.headers.get("Content-Type"))
 
 
 @app.route("/tickets/<int:ticket_id>/comment", methods=["POST"])
